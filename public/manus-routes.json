@@ -1,0 +1,14 @@
+{
+  "routes": [
+    { "path": "/", "title": "Tend — local appointments" },
+    { "path": "/category/:slug", "title": "Service categories" },
+    { "path": "/providers/:slug", "title": "Provider profile" },
+    { "path": "/book/:slug", "title": "Book a service" },
+    { "path": "/signin", "title": "Sign in or create an account" },
+    { "path": "/provider/join", "title": "Join as a provider" },
+    { "path": "/dashboard", "title": "Provider workspace" },
+    { "path": "/dashboard-preview", "title": "Provider workspace visual preview" },
+    { "path": "/dashboard/:slug", "title": "Provider workspace redirect" },
+    { "path": "/account/bookings", "title": "My appointments" }
+  ]
+}

@@ -1,0 +1,133 @@
+export const marketplaceMigrationV1 = [
+  `CREATE TABLE IF NOT EXISTS marketplace_users (
+    id CHAR(36) NOT NULL PRIMARY KEY,
+    open_id VARCHAR(191) NOT NULL UNIQUE,
+    email VARCHAR(320) NULL,
+    full_name VARCHAR(120) NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS marketplace_user_roles (
+    user_id CHAR(36) NOT NULL,
+    role ENUM('customer', 'provider') NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, role),
+    CONSTRAINT fk_marketplace_roles_user FOREIGN KEY (user_id) REFERENCES marketplace_users(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS marketplace_sessions (
+    token_hash CHAR(64) NOT NULL PRIMARY KEY,
+    user_id CHAR(36) NOT NULL,
+    expires_at DATETIME NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_marketplace_sessions_expiry (expires_at),
+    CONSTRAINT fk_marketplace_sessions_user FOREIGN KEY (user_id) REFERENCES marketplace_users(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS marketplace_categories (
+    slug VARCHAR(64) NOT NULL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    description VARCHAR(240) NOT NULL DEFAULT '',
+    icon VARCHAR(20) NOT NULL DEFAULT '✳',
+    sort_order INT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS marketplace_providers (
+    id CHAR(36) NOT NULL PRIMARY KEY,
+    user_id CHAR(36) NOT NULL UNIQUE,
+    category_slug VARCHAR(64) NOT NULL,
+    slug VARCHAR(120) NOT NULL UNIQUE,
+    business_name VARCHAR(160) NOT NULL,
+    description TEXT NOT NULL,
+    location VARCHAR(160) NOT NULL DEFAULT '',
+    city VARCHAR(120) NOT NULL DEFAULT '',
+    timezone VARCHAR(64) NOT NULL DEFAULT 'Africa/Johannesburg',
+    contact_phone VARCHAR(40) NOT NULL DEFAULT '',
+    image_url VARCHAR(600) NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_marketplace_providers_category (category_slug, is_active),
+    KEY idx_marketplace_providers_city (city),
+    CONSTRAINT fk_marketplace_providers_user FOREIGN KEY (user_id) REFERENCES marketplace_users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_marketplace_providers_category FOREIGN KEY (category_slug) REFERENCES marketplace_categories(slug)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS marketplace_services (
+    id CHAR(36) NOT NULL PRIMARY KEY,
+    provider_id CHAR(36) NOT NULL,
+    category_slug VARCHAR(64) NOT NULL,
+    slug VARCHAR(140) NOT NULL UNIQUE,
+    title VARCHAR(160) NOT NULL,
+    description TEXT NOT NULL,
+    price_zar DECIMAL(10,2) NOT NULL,
+    duration_mins INT NOT NULL,
+    image_url VARCHAR(600) NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_marketplace_services_provider (provider_id, is_active),
+    KEY idx_marketplace_services_category (category_slug, is_active),
+    KEY idx_marketplace_services_price (price_zar),
+    CONSTRAINT fk_marketplace_services_provider FOREIGN KEY (provider_id) REFERENCES marketplace_providers(id) ON DELETE CASCADE,
+    CONSTRAINT fk_marketplace_services_category FOREIGN KEY (category_slug) REFERENCES marketplace_categories(slug)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS marketplace_provider_availability (
+    provider_id CHAR(36) NOT NULL,
+    weekday TINYINT UNSIGNED NOT NULL,
+    start_time TIME NULL,
+    end_time TIME NULL,
+    is_open TINYINT(1) NOT NULL DEFAULT 0,
+    PRIMARY KEY (provider_id, weekday),
+    CONSTRAINT fk_marketplace_availability_provider FOREIGN KEY (provider_id) REFERENCES marketplace_providers(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS marketplace_provider_media (
+    id CHAR(36) NOT NULL PRIMARY KEY,
+    provider_id CHAR(36) NOT NULL,
+    storage_key VARCHAR(512) NOT NULL UNIQUE,
+    media_kind ENUM('logo', 'portfolio', 'service') NOT NULL DEFAULT 'portfolio',
+    alt_text VARCHAR(240) NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_marketplace_media_provider (provider_id, created_at),
+    CONSTRAINT fk_marketplace_media_provider FOREIGN KEY (provider_id) REFERENCES marketplace_providers(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS marketplace_bookings (
+    id CHAR(36) NOT NULL PRIMARY KEY,
+    provider_id CHAR(36) NOT NULL,
+    service_id CHAR(36) NOT NULL,
+    customer_id CHAR(36) NOT NULL,
+    service_title VARCHAR(160) NOT NULL,
+    provider_name VARCHAR(160) NOT NULL,
+    price_zar DECIMAL(10,2) NOT NULL,
+    duration_mins INT NOT NULL,
+    customer_name VARCHAR(120) NOT NULL,
+    customer_email VARCHAR(320) NULL,
+    appointment_at DATETIME NOT NULL,
+    status ENUM('pending', 'confirmed', 'completed', 'cancelled') NOT NULL DEFAULT 'confirmed',
+    notes VARCHAR(500) NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_marketplace_bookings_provider_time (provider_id, appointment_at, status),
+    KEY idx_marketplace_bookings_customer_time (customer_id, appointment_at),
+    CONSTRAINT fk_marketplace_bookings_provider FOREIGN KEY (provider_id) REFERENCES marketplace_providers(id),
+    CONSTRAINT fk_marketplace_bookings_service FOREIGN KEY (service_id) REFERENCES marketplace_services(id),
+    CONSTRAINT fk_marketplace_bookings_customer FOREIGN KEY (customer_id) REFERENCES marketplace_users(id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS marketplace_notifications (
+    id CHAR(36) NOT NULL PRIMARY KEY,
+    user_id CHAR(36) NOT NULL,
+    booking_id CHAR(36) NULL,
+    title VARCHAR(140) NOT NULL,
+    message VARCHAR(500) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    read_at DATETIME NULL,
+    KEY idx_marketplace_notifications_user (user_id, created_at),
+    CONSTRAINT fk_marketplace_notifications_user FOREIGN KEY (user_id) REFERENCES marketplace_users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_marketplace_notifications_booking FOREIGN KEY (booking_id) REFERENCES marketplace_bookings(id) ON DELETE SET NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+] as const;
+
+export const defaultCategories = [
+  { slug: 'barber', name: 'Barbers', description: 'Fresh cuts, fades and classic grooming.', icon: '✂', sortOrder: 1 },
+  { slug: 'beauty-salon', name: 'Beauty salons', description: 'Hair, beauty and feel-good studio appointments.', icon: '✳', sortOrder: 2 },
+  { slug: 'nail-technician', name: 'Nail technicians', description: 'Manicures, nail art and thoughtful nail care.', icon: '✦', sortOrder: 3 },
+  { slug: 'brows-lashes', name: 'Brows & lashes', description: 'Small details, beautifully done.', icon: '✧', sortOrder: 4 },
+  { slug: 'massage-wellness', name: 'Massage & wellness', description: 'Make a little room to reset.', icon: '❋', sortOrder: 5 },
+];

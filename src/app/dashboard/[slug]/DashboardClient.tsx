@@ -22,6 +22,7 @@ export default function DashboardClient({
   merchantId,
   initialBookings,
 }: DashboardClientProps) {
+  void merchantId;
   const [bookings, setBookings] = useState<Booking[]>(initialBookings);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
